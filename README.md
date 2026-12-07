@@ -2,10 +2,10 @@
 
 **A spiking-neural-network + variable-resolution grid pipeline for real-time UGV terrain mapping.**
 
-AVRLM turns raw LiDAR point clouds into a compact, semantically-labeled 2.5D occupancy grid, using a Spiking PointNet++ for perception and an event-driven quadtree-style grid for spatial aggregation. It was built for a hackathon as one stage (originally "Member 3's module") of a larger 5–6 person perception pipeline, and has since grown to house the full pipeline end-to-end: data loading, the SNN model and its training loop, the grid engine, an energy profiler, and two interactive Streamlit dashboards.
+AVRLM turns raw LiDAR point clouds into a compact, semantically-labeled 2.5D occupancy grid, using a pointwise spiking neural network (PointwiseSNN, v1) for perception and an event-driven quadtree-style grid for spatial aggregation. It was built for a hackathon as one stage (originally "Member 3's module") of a larger 5–6 person perception pipeline, and has since grown to house the full pipeline end-to-end: data loading, the SNN model and its training loop, the grid engine, an energy profiler, and two interactive Streamlit dashboards.
 
 ```
-Raw LiDAR points → Spiking PointNet++ → semantic labels + spike counts
+Raw LiDAR points → PointwiseSNN (spiking per-point MLP) → semantic labels + spike counts
                  → Variable-Resolution 2.5D Grid Engine
                  → Streamlit Dashboards
 ```
@@ -39,7 +39,7 @@ AVRLM addresses both problems:
 
 - **Variable resolution** — a coarse 50cm grid covers the full 100m sensing radius, while a dense 5cm grid activates only within 10m of the vehicle, where fine detail actually matters for navigation.
 - **Event-driven updates** — a cell is only recomputed when it received *spiking* points in the current frame. Everything else is served from cache, which is what makes the grid cheap enough to run every frame.
-- **Spike-driven perception** — semantic labels (drivable terrain / static obstacle / dynamic object) and per-point spike counts come from a Spiking PointNet++ (SNN), so the pipeline can report the energy savings of AC (accumulate) operations vs. traditional MAC (multiply-accumulate) operations via a built-in profiler.
+- **Spike-driven perception** — semantic labels (drivable terrain / static obstacle / dynamic object) and per-point spike counts come from a pointwise spiking network (SNN). A per-layer profiler (`avrlm/energy.py`) reports the SNN's MACs, ACs, firing rates and memory-inclusive energy against a matched ANN twin, including where the SNN costs more.
 
 ## Repository Layout
 
@@ -55,7 +55,8 @@ AVRLM/
 ├── synthetic_lidar_data.py         synthetic per-frame scene generator
 ├── driving_sequence.py             scripted multi-frame demo scenario
 │
-├── spiking_model.py                SpikingPointNet (SNN architecture)
+├── avrlm/                          v2 research package (models/pointwise.py, energy.py)
+├── spiking_model.py                compatibility shim: SpikingPointNet = avrlm.models.PointwiseSNN
 ├── kitti_loader.py                 KITTI-like point cloud DataLoader
 ├── synthetic_train_loop_v5.py      SNN training loop (writes snn_weights.pth)
 ├── profiler.py                     EdgeProfiler (MAC vs AC energy/FPS)
@@ -107,7 +108,7 @@ Other invariants:
 
 ### SNN Model, Training & Loading
 
-- **`spiking_model.py`** — `SpikingPointNet`: three `Conv1d` layers (4→64→128→3) each followed by a leaky-integrate-and-fire (LIF) layer with a fast-sigmoid surrogate gradient, run over `num_steps` timesteps.
+- **`avrlm/models/pointwise.py`** — `PointwiseSNN` (importable as `SpikingPointNet` from `spiking_model.py` for v1 code): three 1×1 `Conv1d` layers (4→64→128→3) each followed by a leaky-integrate-and-fire (LIF) layer with a fast-sigmoid surrogate gradient, run over `num_steps` timesteps.
 - **`kitti_loader.py`** — `OptimizedKITTIPipeline`: a vectorized KITTI-like loader performing voxel downsampling, range-weighted farthest-point sampling, and temporal-delta dynamic-point marking.
 - **`synthetic_train_loop_v5.py`** — The training loop, checkpointing on best *realistic* minimum-class-accuracy (validated on both a class-balanced and a naturally-imbalanced set each epoch — a deliberate fix after an earlier version silently overfit to an artificially balanced validation set).
 - **`profiler.py`** — `EdgeProfiler`: reports FPS, latency, neuron sparsity, and estimated energy savings from AC vs. MAC operations.

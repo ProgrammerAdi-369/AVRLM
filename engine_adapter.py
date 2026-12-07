@@ -460,6 +460,7 @@ class Engine:
                 )
                 self.model.eval()
                 self.profiler = EdgeProfiler()
+                self.profiler.attach(self.model)
                 # Scene frames are now built per-step around the UGV's own
                 # closed-loop pose (see _live_step), not replayed from a
                 # prebuilt list -- but keep one persistent rng so per-frame
@@ -676,10 +677,9 @@ class Engine:
 
         detections = _cluster_cells_to_detections(fresh_map, ugv_world_pos)
 
-        total_ops = perf["ac_ops"] + perf["mac_ops_avoided"]
         fps = perf["fps"]
         latency_ms = perf["latency_sec"] * 1000.0
-        spike_rate = perf["ac_ops"] / total_ops if total_ops > 0 else 0.0
+        spike_rate = perf["hidden_firing_rate"]  # mean firing rate of the spiking layers
         sparsity = perf["sparsity_pct"] / 100.0
         return detections, fps, latency_ms, spike_rate, sparsity
 

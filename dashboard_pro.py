@@ -135,6 +135,7 @@ def load_model():
 
 
 ai_model, device = load_model()
+profiler.attach(ai_model)  # per-layer energy accounting (avrlm/energy.py)
 checkpoint_ok = os.path.exists(CHECKPOINT_PATH)
 
 
@@ -461,8 +462,8 @@ def render_telemetry_html(data):
         cards = [
             card("Speed", dash, flat_bar, "model + grid only &middot; target 10"),
             card("Active cells", dash, flat_bar, "fine &mdash; &middot; coarse &mdash;"),
-            card("Sparsity", dash, flat_bar, "neuron states that never fired"),
-            card("Energy saved", dash, flat_bar, "vs dense MAC baseline"),
+            card("Sparsity", dash, flat_bar, "silent neuron-steps, all spiking layers"),
+            card("Energy vs ANN twin", dash, flat_bar, "memory-inclusive; negative = SNN costs more"),
             card("Objects", dash, flat_bar, "nearest at &mdash;"),
             card("Memory", dash, flat_bar, "vs uniform high-res 3D map"),
         ]
@@ -506,20 +507,20 @@ def render_telemetry_html(data):
         f'<div style="height:3px;border-radius:2px;background:rgba(233,233,237,.1);position:relative">'
         f'<div style="position:absolute;inset:0 {100-sparsity:.1f}% 0 0;border-radius:2px;'
         f'background:var(--na4);box-shadow:0 0 10px -1px var(--na5)"></div></div>',
-        "neuron states that never fired",
+        "silent neuron-steps, all spiking layers",
     )
-    max_hist = max(hist) if hist else 1.0
+    max_hist = max((abs(h) for h in hist), default=1.0) or 1.0
     bars = "".join(
-        f'<div style="flex:1;height:{max(8, h/max_hist*100):.0f}%;'
+        f'<div style="flex:1;height:{max(8, abs(h)/max_hist*100):.0f}%;'
         f'background:{"var(--na4)" if i == len(hist)-1 else "var(--na8)"}"></div>'
         for i, h in enumerate(hist)
     ) or '<div style="flex:1;height:20%;background:var(--na8)"></div>' * 7
     energy_card = card(
-        "Energy saved",
-        f'<span style="font-size:34px;line-height:1;letter-spacing:-.02em">{energy_uj:.2f}</span>'
+        "Energy vs ANN twin",
+        f'<span style="font-size:34px;line-height:1;letter-spacing:-.02em">{energy_uj:+.2f}</span>'
         f'<span style="font-size:13px;color:rgba(233,233,237,.45)">&micro;J</span>',
         f'<div style="display:flex;align-items:flex-end;gap:3px;height:12px">{bars}</div>',
-        "vs dense MAC baseline",
+        "memory-inclusive; negative = SNN costs more",
     )
     pips = "".join(
         f'<div style="flex:1;height:3px;border-radius:2px;'

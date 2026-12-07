@@ -116,6 +116,7 @@ def load_model():
 
 
 ai_model, device, checkpoint_loaded = load_model()
+profiler.attach(ai_model)  # per-layer energy accounting (avrlm/energy.py)
 
 
 def scene_to_tensor(points, num_points=NUM_POINTS, max_range=MAX_RANGE):
@@ -270,7 +271,8 @@ if st.session_state.driving_active:
         cells_metric.metric("Grid Cells", mem_stats['active_cell_count'])
         savings_metric.metric("Memory", f"{mem_stats['savings_ratio']:.1f}x")
         sparsity_metric.metric("Sparsity", f"{perf['sparsity_pct']:.1f}%")
-        energy_metric.metric("Energy Saved", f"{perf['energy_saved_pj']/1e6:.2f} uJ")
+        energy_metric.metric("Energy vs ANN twin", f"{perf['energy_saved_pj']/1e6:+.2f} uJ",
+                              help="ANN-twin energy minus SNN energy, memory accesses included. Negative = the SNN costs more.")
         objects_metric.metric("Objects", len(objects))
 
         if len(df) == 0:

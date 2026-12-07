@@ -189,6 +189,7 @@ if __name__ == "__main__":
 
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
     profiler = EdgeProfiler()
+    profiler.attach(net)
 
     # Dialed back from v4's [1.0, 6.0, 20.0] -- closer to v3's [1.0, 8.0, 15.0],
     # which never showed the "everything is Static Obstacle" collapse.
